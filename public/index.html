@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hand Kirkat — Head-Tail Finger Cricket</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">Hand Kirkat</span>
+        <span class="brand-tag">1–6 · 10 · 20</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="sound-toggle" type="button" class="btn btn-ghost btn-sm" aria-pressed="false">
+          <span id="sound-icon" class="icon-slot" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          </span>
+          <span id="sound-label">Sound On</span>
+        </button>
+        <button id="rules-btn" type="button" class="btn btn-ghost btn-sm">
+          Rules
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container" tabindex="-1">
+    <div id="toast-banner" class="toast" hidden></div>
+
+    <!-- VIEW 1: HOME / LANDING -->
+    <section id="view-home" class="view-home">
+      <div class="hero-card">
+        <div class="hero-eyebrow">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span>REAL-TIME MULTIPLAYER</span>
+        </div>
+        <h1>Throw Fingers. Score Runs. Don't Match.</h1>
+        <p class="hero-subtitle">
+          Head-Tail Hand Cricket with configurable wickets, power 10 &amp; 20 throws, and instant room invites.
+        </p>
+
+        <div class="name-row">
+          <label for="player-name" class="field-label">Your Player Name</label>
+          <input
+            id="player-name"
+            type="text"
+            class="text-input"
+            maxlength="18"
+            placeholder="Enter nickname"
+            autocomplete="nickname"
+          >
+        </div>
+      </div>
+
+      <div class="home-grid">
+        <!-- Create Room / Match Rules Card -->
+        <article class="panel card-create">
+          <div class="panel-header">
+            <h2>Match Rules &amp; Create Room</h2>
+            <span class="meta-badge">HOST</span>
+          </div>
+
+          <div class="setting-block">
+            <span class="field-label" id="home-wickets-label">Wickets per Innings</span>
+            <div class="pill-group segmented-5" role="group" aria-labelledby="home-wickets-label" id="home-wickets-group">
+              <button type="button" class="pill-btn" data-wickets="1" aria-pressed="false">1</button>
+              <button type="button" class="pill-btn" data-wickets="2" aria-pressed="false">2</button>
+              <button type="button" class="pill-btn is-active" data-wickets="3" aria-pressed="true">3</button>
+              <button type="button" class="pill-btn" data-wickets="5" aria-pressed="false">5</button>
+              <button type="button" class="pill-btn" data-wickets="10" aria-pressed="false">10</button>
+            </div>
+          </div>
+
+          <div class="setting-block">
+            <label class="toggle-row" for="home-big-runs">
+              <span>
+                <strong class="toggle-title">Include 10 &amp; 20 Power Throws</strong>
+                <small class="help-text">High-risk, high-reward runs alongside 1–6</small>
+              </span>
+              <input id="home-big-runs" type="checkbox" class="toggle-input" checked>
+            </label>
+          </div>
+
+          <div class="setting-block">
+            <span class="field-label" id="home-timer-label">Shot Clock (Multiplayer)</span>
+            <div class="pill-group segmented-3" role="group" aria-labelledby="home-timer-label" id="home-timer-group">
+              <button type="button" class="pill-btn is-active" data-timer="0" aria-pressed="true">Off</button>
+              <button type="button" class="pill-btn" data-timer="10" aria-pressed="false">10s</button>
+              <button type="button" class="pill-btn" data-timer="15" aria-pressed="false">15s</button>
+            </div>
+          </div>
+
+          <div class="action-stack">
+            <button id="btn-create-room" type="button" class="btn btn-primary btn-lg">
+              Create Multiplayer Room
+            </button>
+            <button id="btn-play-solo" type="button" class="btn btn-secondary btn-lg">
+              Quick Solo vs Smart AI
+            </button>
+          </div>
+        </article>
+
+        <!-- Join Room Card -->
+        <article class="panel card-join" id="join-card">
+          <div class="panel-header">
+            <h2>Join Friend's Room</h2>
+            <span class="meta-badge is-amber">INVITE</span>
+          </div>
+          <p class="panel-desc">Enter the 5-letter room code from your friend's invite link to step up to the crease.</p>
+
+          <form id="join-form" class="join-form">
+            <label for="room-code-input" class="field-label">5-Letter Room Code</label>
+            <input
+              id="room-code-input"
+              type="text"
+              class="text-input code-input"
+              maxlength="6"
+              placeholder="ABCDE"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            >
+            <p id="join-error" class="error-text" hidden></p>
+            <button id="btn-join-room" type="submit" class="btn btn-emerald btn-lg">
+              Join Room
+            </button>
+          </form>
+
+          <div class="rules-preview">
+            <h3>Quick Rules</h3>
+            <ul class="quick-rules-list">
+              <li><span class="rule-num">01</span><span>Toss: Call Head (Odd) or Tail (Even) and throw 1–6 fingers.</span></li>
+              <li><span class="rule-num">02</span><span>Score: Different numbers add the batter's throw to the total.</span></li>
+              <li><span class="rule-num is-warn">03</span><span>Out: Same number (even 10 = 10 or 20 = 20) loses a wicket.</span></li>
+            </ul>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- VIEW 2: MULTIPLAYER LOBBY -->
+    <section id="view-lobby" class="view-lobby" hidden>
+      <div class="lobby-stack">
+        <div class="panel lobby-code-card">
+          <div class="status-pill">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span>ROOM LOBBY</span>
+          </div>
+          <p class="eyebrow">Room Code</p>
+          <h2 id="lobby-code" class="code-hero">-----</h2>
+          <div class="lobby-invite-actions">
+            <button id="btn-copy-link" type="button" class="btn btn-primary btn-sm">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              Copy Invite Link
+            </button>
+            <button id="btn-copy-code" type="button" class="btn btn-ghost btn-sm">
+              Copy Code
+            </button>
+          </div>
+        </div>
+
+        <div class="players-vs-grid">
+          <div class="panel player-slot is-connected" id="slot-p1">
+            <div class="slot-top">
+              <span class="slot-role">PLAYER 1 · HOST</span>
+              <span class="slot-status status-ready">Ready</span>
+            </div>
+            <strong class="slot-name" id="lobby-p1-name">—</strong>
+          </div>
+
+          <div class="vs-pill" aria-hidden="true">VS</div>
+
+          <div class="panel player-slot" id="slot-p2">
+            <div class="slot-top">
+              <span class="slot-role">PLAYER 2 · CHALLENGER</span>
+              <span class="slot-status" id="lobby-p2-status">Pending</span>
+            </div>
+            <strong class="slot-name" id="lobby-p2-name">Waiting for friend…</strong>
+          </div>
+        </div>
+
+        <div class="panel lobby-settings">
+          <div class="panel-header">
+            <h3>Match Configuration</h3>
+            <span id="lobby-settings-hint" class="meta-badge"></span>
+          </div>
+          <div class="lobby-settings-grid">
+            <div class="setting-block">
+              <span class="field-label" id="lobby-wickets-label">Wickets</span>
+              <div class="pill-group segmented-5" role="group" aria-labelledby="lobby-wickets-label" id="lobby-wickets-group">
+                <button type="button" class="pill-btn" data-wickets="1" aria-pressed="false">1</button>
+                <button type="button" class="pill-btn" data-wickets="2" aria-pressed="false">2</button>
+                <button type="button" class="pill-btn" data-wickets="3" aria-pressed="false">3</button>
+                <button type="button" class="pill-btn" data-wickets="5" aria-pressed="false">5</button>
+                <button type="button" class="pill-btn" data-wickets="10" aria-pressed="false">10</button>
+              </div>
+            </div>
+
+            <div class="setting-block">
+              <label class="toggle-row" for="lobby-big-runs">
+                <span><strong class="toggle-title">Include 10 &amp; 20</strong></span>
+                <input id="lobby-big-runs" type="checkbox" class="toggle-input" checked>
+              </label>
+            </div>
+
+            <div class="setting-block">
+              <span class="field-label" id="lobby-timer-label">Shot Clock</span>
+              <div class="pill-group segmented-3" role="group" aria-labelledby="lobby-timer-label" id="lobby-timer-group">
+                <button type="button" class="pill-btn" data-timer="0" aria-pressed="false">Off</button>
+                <button type="button" class="pill-btn" data-timer="10" aria-pressed="false">10s</button>
+                <button type="button" class="pill-btn" data-timer="15" aria-pressed="false">15s</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="lobby-footer">
+            <button id="btn-leave-room" type="button" class="btn btn-ghost">Leave Room</button>
+            <button id="btn-start-match" type="button" class="btn btn-primary btn-lg" disabled>
+              Start Match
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: MATCH ARENA -->
+    <section id="view-arena" class="view-arena" hidden>
+      <!-- Broadcast Scoreboard -->
+      <div class="panel scoreboard-bar">
+        <div class="score-left">
+          <div class="score-meta-row">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span id="innings-badge" class="innings-badge">TOSS</span>
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <span id="batting-team-label" class="batting-label">Preparing Toss</span>
+          </div>
+          <div class="score-digits-row">
+            <strong id="score-readout" class="score-readout">0 / 0</strong>
+            <span id="balls-readout" class="balls-readout">0 balls</span>
+          </div>
+        </div>
+
+        <div class="score-right">
+          <div class="score-actions-row">
+            <div id="chase-banner" class="chase-pill" hidden></div>
+            <div id="shot-clock-pill" class="timer-pill" hidden></div>
+            <button id="btn-exit-match" type="button" class="btn btn-ghost btn-sm">Exit</button>
+          </div>
+          <div class="ball-strip-wrap">
+            <span class="ball-strip-label">DELIVERIES</span>
+            <div id="ball-history" class="ball-history" aria-label="Ball by ball history"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Central Dark Minimal Pitch Stage -->
+      <div class="pitch-stage">
+        <div class="panel hand-column hand-left" id="left-player-card">
+          <div class="player-plate">
+            <span id="left-player-name" class="plate-name">You</span>
+            <span id="left-role-pill" class="role-pill" hidden></span>
+          </div>
+          <div id="left-hand-box" class="hand-visual"></div>
+          <div class="player-footer-row">
+            <span class="footer-caption">STATUS</span>
+            <div id="left-status-pill" class="lock-pill">Waiting</div>
+          </div>
+        </div>
+
+        <div class="stage-center">
+          <div id="stage-callout" class="stage-callout">HEAD OR TAIL?</div>
+          <p id="stage-subtext" class="stage-subtext">Throw on three</p>
+          <div id="emote-stage" class="emote-stage" aria-hidden="true"></div>
+        </div>
+
+        <div class="panel hand-column hand-right" id="right-player-card">
+          <div class="player-plate">
+            <span id="right-player-name" class="plate-name">Opponent</span>
+            <span id="right-role-pill" class="role-pill" hidden></span>
+          </div>
+          <div id="right-hand-box" class="hand-visual"></div>
+          <div class="player-footer-row">
+            <span class="footer-caption">STATUS</span>
+            <div id="right-status-pill" class="lock-pill">Waiting</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Emote Bar (Multiplayer only) -->
+      <div id="emote-bar" class="emote-bar" hidden>
+        <span class="emote-label">REACT</span>
+        <button type="button" class="emote-btn" data-emote="🔥" aria-label="Send fire reaction">🔥</button>
+        <button type="button" class="emote-btn" data-emote="😂" aria-label="Send laugh reaction">😂</button>
+        <button type="button" class="emote-btn" data-emote="😱" aria-label="Send shocked reaction">😱</button>
+        <button type="button" class="emote-btn" data-emote="👏" aria-label="Send clap reaction">👏</button>
+        <button type="button" class="emote-btn" data-emote="🏏" aria-label="Send cricket reaction">🏏</button>
+        <button type="button" class="emote-btn" data-emote="💀" aria-label="Send skull reaction">💀</button>
+      </div>
+
+      <!-- Action Tray -->
+      <div class="panel action-tray" id="action-tray">
+        <!-- Toss Call -->
+        <div id="tray-toss-call" class="tray-panel" hidden>
+          <h2 id="toss-call-heading" class="tray-title">Call Head or Tail</h2>
+          <div id="toss-call-buttons" class="choice-row">
+            <button type="button" class="btn btn-primary btn-lg choice-btn" data-call="head">
+              HEAD (Odd) <kbd>H</kbd>
+            </button>
+            <button type="button" class="btn btn-secondary btn-lg choice-btn" data-call="tail">
+              TAIL (Even) <kbd>T</kbd>
+            </button>
+          </div>
+        </div>
+
+        <!-- Toss Throw -->
+        <div id="tray-toss-throw" class="tray-panel" hidden>
+          <h2 id="toss-throw-heading" class="tray-title">Throw 1–6 Fingers for Toss</h2>
+          <div id="toss-throw-pad" class="throw-pad throw-pad-toss"></div>
+        </div>
+
+        <!-- Toss Choice -->
+        <div id="tray-toss-choice" class="tray-panel" hidden>
+          <h2 id="toss-choice-heading" class="tray-title">Choose to Bat or Bowl</h2>
+          <div id="toss-choice-buttons" class="choice-row">
+            <button type="button" class="btn btn-emerald btn-lg choice-btn" data-choice="bat">
+              Bat First
+            </button>
+            <button type="button" class="btn btn-secondary btn-lg choice-btn" data-choice="bowl">
+              Bowl First
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Ball Throw Pad -->
+        <div id="tray-play" class="tray-panel" hidden>
+          <div class="tray-header-inline">
+            <h2 id="play-prompt" class="tray-title">Select Delivery</h2>
+            <span class="kbd-hint">Keys 1–6 · 7=10 · 8=20</span>
+          </div>
+          <div id="play-throw-pad" class="throw-pad"></div>
+        </div>
+
+        <!-- Innings Break -->
+        <div id="tray-innings-break" class="tray-panel summary-panel" hidden>
+          <h2>Innings Break</h2>
+          <p id="innings-break-text" class="summary-text"></p>
+          <button id="btn-start-chase" type="button" class="btn btn-primary btn-lg">
+            Start 2nd Innings Chase
+          </button>
+        </div>
+
+        <!-- Match Finished -->
+        <div id="tray-finished" class="tray-panel summary-panel" hidden>
+          <h2 id="match-result-title">Match Complete</h2>
+          <p id="match-result-summary" class="summary-text"></p>
+          <div id="match-scorecard" class="scorecard-summary"></div>
+          <div class="choice-row">
+            <button id="btn-rematch" type="button" class="btn btn-primary btn-lg">
+              Play Again / Rematch
+            </button>
+            <button id="btn-back-home" type="button" class="btn btn-ghost btn-lg">
+              Back to Home
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Native Accessible Rules Dialog -->
+  <dialog id="rules-dialog" class="rules-dialog" closedby="any" aria-labelledby="rules-title">
+    <div class="dialog-body">
+      <div class="dialog-header">
+        <h1 id="rules-title">Hand Kirkat Rules</h1>
+        <span class="meta-badge">GUIDE</span>
+      </div>
+      <ol class="rules-list">
+        <li>
+          <strong>Head / Tail Toss:</strong> One player calls <em>Head (Odd)</em> or <em>Tail (Even)</em>, then both throw 1–6 fingers. If the total matches the call, the caller chooses to Bat or Bowl first.
+        </li>
+        <li>
+          <strong>Batting &amp; Bowling:</strong> Simultaneously pick <strong>1–6</strong> (6 = Thumb), plus optional <strong>10</strong> and <strong>20</strong> power throws.
+        </li>
+        <li>
+          <strong>Runs vs Wicket:</strong> Different numbers add the batter's throw to the score. Matching numbers (including 10 = 10 or 20 = 20) mean <strong>OUT</strong>.
+        </li>
+        <li>
+          <strong>Wickets &amp; Chase:</strong> Play 1, 2, 3, 5, or 10 wickets per innings. Swap sides after the first innings to chase the target.
+        </li>
+        <li>
+          <strong>Keyboard Shortcuts:</strong> Press <kbd>1</kbd>–<kbd>6</kbd> for 1–6, <kbd>7</kbd> or <kbd>0</kbd> for <strong>10</strong>, <kbd>8</kbd> for <strong>20</strong>, and <kbd>H</kbd>/<kbd>T</kbd> during the toss.
+        </li>
+      </ol>
+      <form method="dialog" class="dialog-footer">
+        <button type="submit" class="btn btn-primary" autofocus>Got it</button>
+      </form>
+    </div>
+  </dialog>
+
+  <div id="live-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="/env.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
