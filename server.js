@@ -5,6 +5,7 @@ const path = require('path');
 const { Server } = require('socket.io');
 const {
   CLASSIC_THROWS,
+  buildMatchHistoryEntry,
   clampWickets,
   createMatchState,
   getAllowedThrows,
@@ -80,6 +81,8 @@ function getPublicRoomPayload(room) {
     hostId: room.hostId,
     settings: room.settings,
     inMatch: Boolean(room.matchState),
+    matchHistory: room.matchHistory || [],
+    chatMessages: room.chatMessages || [],
     players: room.players.map((p) => ({
       id: p.id,
       name: p.name,
@@ -176,6 +179,15 @@ function handlePostBallTransitions(room) {
   if (room.matchState.phase === 'finished') {
     clearRoomTimers(room);
     room.turnDeadline = null;
+    if (!room.matchRecorded) {
+      room.matchRecorded = true;
+      const entry = buildMatchHistoryEntry(room.matchState, room.matchHistory.length + 1);
+      room.matchHistory.push(entry);
+      if (room.matchHistory.length > 25) {
+        room.matchHistory = room.matchHistory.slice(-25);
+      }
+      emitRoomUpdate(room);
+    }
     emitMatchState(room);
     return;
   }
@@ -231,6 +243,9 @@ io.on('connection', (socket) => {
       settings,
       players: [{ id: socket.id, name: playerName, connected: true, rematch: false }],
       matchState: null,
+      matchHistory: [],
+      chatMessages: [],
+      matchRecorded: false,
       timerHandle: null,
       inningsBreakHandle: null,
       turnDeadline: null,
@@ -299,6 +314,7 @@ io.on('connection', (socket) => {
     }
 
     clearRoomTimers(room);
+    room.matchRecorded = false;
     room.players.forEach((p) => {
       p.rematch = false;
     });
@@ -394,6 +410,7 @@ io.on('connection', (socket) => {
     player.rematch = true;
 
     if (room.players.length === 2 && room.players.every((p) => p.rematch)) {
+      room.matchRecorded = false;
       room.players.forEach((p) => {
         p.rematch = false;
       });
@@ -407,6 +424,28 @@ io.on('connection', (socket) => {
       });
     }
     emitMatchState(room);
+  });
+
+  socket.on('room:chat', ({ text } = {}) => {
+    const room = rooms.get(socket.data.roomCode);
+    if (!room) return;
+    const player = room.players.find((p) => p.id === socket.id);
+    if (!player) return;
+    const cleaned = String(text || '').trim().slice(0, 160);
+    if (!cleaned) return;
+
+    const msg = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      senderId: socket.id,
+      senderName: player.name,
+      text: cleaned,
+      timestamp: Date.now()
+    };
+    room.chatMessages.push(msg);
+    if (room.chatMessages.length > 60) {
+      room.chatMessages = room.chatMessages.slice(-60);
+    }
+    io.to(room.code).emit('room:chat', msg);
   });
 
   socket.on('room:emote', ({ emoji } = {}) => {

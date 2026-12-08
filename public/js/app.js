@@ -2,6 +2,7 @@ import { renderHandSvg } from './hands.js';
 import { sound } from './sound.js';
 import { SmartBot } from './ai.js';
 import { createMultiplayerTransport } from './net.js';
+import { buildMatchHistoryEntry, computeWicketBreakdown } from './engine.js';
 
 const bot = new SmartBot();
 const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -32,7 +33,13 @@ const appState = {
   isAnimatingReveal: false,
   lastAnimatedBallKey: null,
   lastAnimatedTossKey: null,
-  timerInterval: null
+  timerInterval: null,
+  roomHistory: [],
+  chatMessages: [],
+  soloHistory: [],
+  soloChat: [],
+  soloMatchRecorded: false,
+  selectedBreakdownInnings: null
 };
 
 // DOM References
@@ -119,7 +126,18 @@ const els = {
   matchResultSummary: document.getElementById('match-result-summary'),
   matchScorecard: document.getElementById('match-scorecard'),
   btnRematch: document.getElementById('btn-rematch'),
-  btnBackHome: document.getElementById('btn-back-home')
+  btnBackHome: document.getElementById('btn-back-home'),
+  topWicketBadge: document.getElementById('top-wicket-badge'),
+  wktTab1: document.getElementById('wkt-tab-1'),
+  wktTab2: document.getElementById('wkt-tab-2'),
+  wicketBreakdownList: document.getElementById('wicket-breakdown-list'),
+  roomDock: document.getElementById('room-dock'),
+  seriesTally: document.getElementById('series-tally'),
+  matchHistoryList: document.getElementById('match-history-list'),
+  chatModeBadge: document.getElementById('chat-mode-badge'),
+  chatMessages: document.getElementById('chat-messages'),
+  chatForm: document.getElementById('chat-form'),
+  chatInput: document.getElementById('chat-input')
 };
 
 /* ---------- Utilities ---------- */
@@ -153,6 +171,10 @@ function showView(view) {
   els.viewHome.hidden = view !== 'home';
   els.viewLobby.hidden = view !== 'lobby';
   els.viewArena.hidden = view !== 'arena';
+  els.roomDock.hidden = view === 'home';
+  if (view !== 'home') {
+    renderRoomDock();
+  }
 }
 
 async function copyText(text, successMsg) {
@@ -392,6 +414,8 @@ function createSoloMatch() {
   appState.myId = 'human';
   appState.lastAnimatedBallKey = null;
   appState.lastAnimatedTossKey = null;
+  appState.soloMatchRecorded = false;
+  appState.selectedBreakdownInnings = null;
 
   appState.soloRaw = {
     players: [
@@ -525,6 +549,10 @@ function handleSoloBallPick(val) {
     innings: s.innings,
     eventType: isOut ? 'out' : (runsScored === 20 ? 'mega20' : runsScored === 10 ? 'ten' : runsScored === 6 ? 'six' : 'runs')
   };
+  s.wicketBreakdown = {
+    1: computeWicketBreakdown(s.scores[1]),
+    2: computeWicketBreakdown(s.scores[2])
+  };
   s.myPick = null;
   s.opponentLocked = false;
 
@@ -557,6 +585,15 @@ function handleSoloBallPick(val) {
         };
       }
     }
+  }
+
+  if (s.phase === 'finished' && !appState.soloMatchRecorded) {
+    appState.soloMatchRecorded = true;
+    appState.soloHistory.push(buildMatchHistoryEntry(s, appState.soloHistory.length + 1));
+    if (appState.soloHistory.length > 25) {
+      appState.soloHistory = appState.soloHistory.slice(-25);
+    }
+    renderRoomDock();
   }
 
   renderArena();
@@ -658,6 +695,12 @@ function resetToHome() {
   appState.room = null;
   appState.match = null;
   appState.soloRaw = null;
+  appState.roomHistory = [];
+  appState.chatMessages = [];
+  appState.soloHistory = [];
+  appState.soloChat = [];
+  appState.soloMatchRecorded = false;
+  appState.selectedBreakdownInnings = null;
   appState.isAnimatingReveal = false;
   showView('home');
 }
@@ -895,14 +938,19 @@ function renderTrays(match, me, opp) {
     const inn1Name = match.players.find((p) => p.id === inn1BatId)?.name || '1st Innings';
     const inn2Name = match.players.find((p) => p.id === inn2BatId)?.name || '2nd Innings';
 
+    const b1 = match.wicketBreakdown?.[1] || computeWicketBreakdown(p1Inn);
+    const b2 = match.wicketBreakdown?.[2] || computeWicketBreakdown(p2Inn);
+    const top1Text = b1.topWicket ? ` · Top: W${b1.topWicket.wicketNumber} (${b1.topWicket.runs}r)` : '';
+    const top2Text = b2.topWicket ? ` · Top: W${b2.topWicket.wicketNumber} (${b2.topWicket.runs}r)` : '';
+
     els.matchScorecard.innerHTML = `
       <div class="scorecard-box">
         <strong>1st Innings · ${inn1Name}</strong>
-        <span>${p1Inn.runs} / ${p1Inn.wickets} (${p1Inn.balls} balls)</span>
+        <span>${p1Inn.runs} / ${p1Inn.wickets} (${p1Inn.balls} balls)${top1Text}</span>
       </div>
       <div class="scorecard-box">
         <strong>2nd Innings · ${inn2Name}</strong>
-        <span>${p2Inn.runs} / ${p2Inn.wickets} (${p2Inn.balls} balls)</span>
+        <span>${p2Inn.runs} / ${p2Inn.wickets} (${p2Inn.balls} balls)${top2Text}</span>
       </div>
     `;
 
@@ -931,6 +979,237 @@ function updateTimerDisplay(match) {
   appState.timerInterval = setInterval(refresh, 250);
 }
 
+/* ---------- Wicket Breakdown, Room History & Chat ---------- */
+
+function renderWicketBreakdown(match) {
+  if (!match) return;
+
+  const hasInn2 = match.innings === 2 || match.scores[2].balls > 0;
+  let activeInn = appState.selectedBreakdownInnings || match.innings || 1;
+  if (activeInn === 2 && !hasInn2) activeInn = 1;
+
+  els.wktTab1.classList.toggle('is-active', activeInn === 1);
+  els.wktTab1.setAttribute('aria-pressed', String(activeInn === 1));
+  els.wktTab2.classList.toggle('is-active', activeInn === 2);
+  els.wktTab2.setAttribute('aria-pressed', String(activeInn === 2));
+  els.wktTab2.disabled = !hasInn2;
+
+  const breakdown = match.wicketBreakdown?.[activeInn] || computeWicketBreakdown(match.scores[activeInn]);
+  els.wicketBreakdownList.innerHTML = '';
+
+  if (breakdown.wickets.length === 0) {
+    els.topWicketBadge.hidden = true;
+    const empty = document.createElement('p');
+    empty.className = 'muted-note';
+    empty.textContent = 'No deliveries recorded for this innings yet.';
+    els.wicketBreakdownList.appendChild(empty);
+    return;
+  }
+
+  const top = breakdown.topWicket;
+  if (top) {
+    els.topWicketBadge.hidden = false;
+    els.topWicketBadge.textContent = `TOP: W${top.wicketNumber} · ${top.runs}r`;
+  } else {
+    els.topWicketBadge.hidden = true;
+  }
+
+  const maxRuns = Math.max(1, ...breakdown.wickets.map((w) => w.runs));
+
+  for (const w of breakdown.wickets) {
+    const isTop = Boolean(top && w.wicketNumber === top.wicketNumber && (w.runs > 0 || breakdown.wickets.length === 1));
+    const row = document.createElement('div');
+    row.className = `wicket-row${isTop ? ' is-top' : ''}`;
+
+    const idEl = document.createElement('div');
+    idEl.className = 'wicket-id';
+    idEl.textContent = `W${w.wicketNumber}`;
+    if (isTop) {
+      const topPill = document.createElement('span');
+      topPill.className = 'wicket-top-pill';
+      topPill.textContent = 'TOP';
+      idEl.appendChild(topPill);
+    }
+
+    const barWrap = document.createElement('div');
+    barWrap.className = 'wicket-bar-wrap';
+
+    const track = document.createElement('div');
+    track.className = 'wicket-bar-track';
+    const fill = document.createElement('div');
+    fill.className = 'wicket-bar-fill';
+    fill.style.width = w.runs === 0 ? '4%' : `${Math.max(8, Math.round((w.runs / maxRuns) * 100))}%`;
+    track.appendChild(fill);
+
+    const submeta = document.createElement('div');
+    submeta.className = 'wicket-submeta';
+    const statusText = w.notOut ? 'NOT OUT' : `OUT on ${w.dismissedOn}`;
+    const bestShotText = w.highestShot > 0 ? ` · Best ${w.highestShot}` : '';
+    submeta.textContent = `${w.balls}b · ${statusText}${bestShotText}`;
+
+    barWrap.appendChild(track);
+    barWrap.appendChild(submeta);
+
+    const scoreEl = document.createElement('div');
+    scoreEl.className = 'wicket-score';
+    scoreEl.textContent = `${w.runs}r`;
+
+    row.appendChild(idEl);
+    row.appendChild(barWrap);
+    row.appendChild(scoreEl);
+    els.wicketBreakdownList.appendChild(row);
+  }
+}
+
+els.wktTab1.addEventListener('click', () => {
+  appState.selectedBreakdownInnings = 1;
+  if (appState.match) renderWicketBreakdown(appState.match);
+});
+
+els.wktTab2.addEventListener('click', () => {
+  if (els.wktTab2.disabled) return;
+  appState.selectedBreakdownInnings = 2;
+  if (appState.match) renderWicketBreakdown(appState.match);
+});
+
+function renderRoomDock() {
+  const isSolo = appState.mode === 'solo';
+  const history = isSolo ? appState.soloHistory : appState.roomHistory;
+  const messages = isSolo ? appState.soloChat : appState.chatMessages;
+
+  els.chatModeBadge.textContent = isSolo ? 'SOLO' : 'LIVE';
+
+  // Series tally
+  const winCounts = new Map();
+  let ties = 0;
+  for (const h of history) {
+    if (h.isTie) ties += 1;
+    else if (h.winnerName) {
+      winCounts.set(h.winnerName, (winCounts.get(h.winnerName) || 0) + 1);
+    }
+  }
+  const tallyParts = [...winCounts.entries()].map(([name, count]) => `${name} ${count}`);
+  if (ties > 0) tallyParts.push(`${ties} tie${ties === 1 ? '' : 's'}`);
+  els.seriesTally.textContent = history.length === 0
+    ? '0 matches'
+    : `${history.length} match${history.length === 1 ? '' : 'es'}${tallyParts.length ? ` · ${tallyParts.join(' — ')}` : ''}`;
+
+  // History list (newest first)
+  els.matchHistoryList.innerHTML = '';
+  if (history.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'muted-note';
+    empty.textContent = 'Finished matches in this room appear here.';
+    els.matchHistoryList.appendChild(empty);
+  } else {
+    for (const item of [...history].reverse()) {
+      const li = document.createElement('li');
+      li.className = 'history-item';
+
+      const topRow = document.createElement('div');
+      topRow.className = 'history-top-row';
+
+      const numSpan = document.createElement('span');
+      numSpan.className = 'history-match-num';
+      numSpan.textContent = `MATCH #${item.matchNumber}`;
+
+      const winSpan = document.createElement('span');
+      winSpan.className = `history-winner${item.isTie ? ' is-tie' : ''}`;
+      winSpan.textContent = item.isTie ? 'Tie' : `${item.winnerName || 'Winner'} won`;
+
+      topRow.appendChild(numSpan);
+      topRow.appendChild(winSpan);
+
+      const scoresEl = document.createElement('div');
+      scoresEl.className = 'history-scores';
+      const i1 = item.innings[0];
+      const i2 = item.innings[1];
+      scoresEl.textContent = `${i1.batterName}: ${i1.runs}/${i1.wickets} (${i1.balls}b) · ${i2.batterName}: ${i2.runs}/${i2.wickets} (${i2.balls}b)`;
+
+      li.appendChild(topRow);
+      li.appendChild(scoresEl);
+
+      if (item.bestWicket) {
+        const bestEl = document.createElement('div');
+        bestEl.className = 'history-best-wkt';
+        bestEl.textContent = `Top Wicket: ${item.bestWicket.batterName} W${item.bestWicket.wicketNumber} (${item.bestWicket.runs} runs in ${item.bestWicket.balls}b)`;
+        li.appendChild(bestEl);
+      }
+
+      els.matchHistoryList.appendChild(li);
+    }
+  }
+
+  // Chat messages
+  els.chatMessages.innerHTML = '';
+  if (messages.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'muted-note';
+    empty.textContent = isSolo ? 'Chat with Smart Bot during your session.' : 'Say hello to your opponent.';
+    els.chatMessages.appendChild(empty);
+  } else {
+    for (const msg of messages) {
+      const row = document.createElement('div');
+      row.className = `chat-msg${msg.senderId === appState.myId ? ' is-mine' : ''}`;
+
+      const sender = document.createElement('span');
+      sender.className = 'chat-sender';
+      sender.textContent = `${msg.senderName}:`;
+
+      const text = document.createElement('span');
+      text.className = 'chat-text';
+      text.textContent = msg.text;
+
+      row.appendChild(sender);
+      row.appendChild(text);
+      els.chatMessages.appendChild(row);
+    }
+    els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+  }
+}
+
+const BOT_REPLIES = [
+  'Watch out for the next delivery.',
+  'Read that throw cleanly.',
+  'High stakes on 10 and 20!',
+  'Good contest so far.',
+  'Let us see what you throw next.'
+];
+
+els.chatForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = els.chatInput.value.trim().slice(0, 160);
+  if (!text) return;
+  els.chatInput.value = '';
+
+  if (appState.mode === 'solo') {
+    appState.soloChat.push({
+      id: `${Date.now()}`,
+      senderId: appState.myId,
+      senderName: getPlayerName(),
+      text
+    });
+    if (appState.soloChat.length > 60) appState.soloChat = appState.soloChat.slice(-60);
+    renderRoomDock();
+
+    setTimeout(() => {
+      if (appState.mode !== 'solo') return;
+      const reply = BOT_REPLIES[Math.floor(Math.random() * BOT_REPLIES.length)];
+      appState.soloChat.push({
+        id: `${Date.now()}-bot`,
+        senderId: 'bot',
+        senderName: 'Smart Bot',
+        text: reply
+      });
+      if (appState.soloChat.length > 60) appState.soloChat = appState.soloChat.slice(-60);
+      renderRoomDock();
+    }, 450);
+    return;
+  }
+
+  net?.sendChat(text);
+});
+
 function renderArena() {
   const match = appState.match;
   if (!match) return;
@@ -938,6 +1217,7 @@ function renderArena() {
   const { me, opp } = getLeftRightPlayers(match);
   renderScoreboardAndBalls(match, me, opp);
   renderRolePills(match, me, opp);
+  renderWicketBreakdown(match);
   updateTimerDisplay(match);
 
   // Lock status pills
@@ -1073,13 +1353,22 @@ net = createMultiplayerTransport({
 
   onRoomUpdate(room) {
     appState.room = room;
+    if (Array.isArray(room.matchHistory)) {
+      appState.roomHistory = room.matchHistory;
+    }
+    if (Array.isArray(room.chatMessages)) {
+      appState.chatMessages = room.chatMessages;
+    }
     if (!room.inMatch) {
       appState.mode = 'lobby';
       appState.match = null;
       appState.lastAnimatedBallKey = null;
       appState.lastAnimatedTossKey = null;
+      appState.selectedBreakdownInnings = null;
       renderLobby();
       showView('lobby');
+    } else if (!els.roomDock.hidden) {
+      renderRoomDock();
     }
   },
 
@@ -1089,6 +1378,7 @@ net = createMultiplayerTransport({
     if (!match.lastBall && match.phase === 'toss-call') {
       appState.lastAnimatedBallKey = null;
       appState.lastAnimatedTossKey = null;
+      appState.selectedBreakdownInnings = null;
     }
     showView('arena');
     renderArena();
@@ -1096,6 +1386,14 @@ net = createMultiplayerTransport({
 
   onEmote({ emoji }) {
     spawnEmote(emoji);
+  },
+
+  onChatMessage(msg) {
+    appState.chatMessages.push(msg);
+    if (appState.chatMessages.length > 60) {
+      appState.chatMessages = appState.chatMessages.slice(-60);
+    }
+    renderRoomDock();
   },
 
   onOpponentLeft({ name }) {

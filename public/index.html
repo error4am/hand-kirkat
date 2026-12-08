@@ -373,6 +373,52 @@
           </div>
         </div>
       </div>
+
+      <!-- Wicket-by-Wicket Scoring Breakdown -->
+      <section id="wicket-breakdown-panel" class="panel wicket-panel" aria-label="Wicket scoring breakdown">
+        <div class="wicket-header">
+          <div class="wicket-title-group">
+            <h2>Wicket Breakdown</h2>
+            <span id="top-wicket-badge" class="top-wicket-badge" hidden></span>
+          </div>
+          <div class="wicket-tabs" role="group" aria-label="Select innings breakdown">
+            <button id="wkt-tab-1" type="button" class="pill-btn is-active" data-innings="1" aria-pressed="true">1st Inn</button>
+            <button id="wkt-tab-2" type="button" class="pill-btn" data-innings="2" aria-pressed="false">2nd Inn</button>
+          </div>
+        </div>
+        <div id="wicket-breakdown-list" class="wicket-list"></div>
+      </section>
+    </section>
+
+    <!-- Room Match History & Small Chat Dock (Lobby + Arena) -->
+    <section id="room-dock" class="room-dock" aria-label="Room match history and chat" hidden>
+      <div id="history-panel" class="panel dock-card">
+        <div class="dock-header">
+          <h3>Room Match History</h3>
+          <span id="series-tally" class="meta-badge">0 matches</span>
+        </div>
+        <ol id="match-history-list" class="history-list"></ol>
+      </div>
+
+      <div id="chat-panel" class="panel dock-card chat-card">
+        <div class="dock-header">
+          <h3>Room Chat</h3>
+          <span id="chat-mode-badge" class="meta-badge">LIVE</span>
+        </div>
+        <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
+        <form id="chat-form" class="chat-form">
+          <label for="chat-input" class="visually-hidden">Chat message</label>
+          <input
+            id="chat-input"
+            type="text"
+            class="text-input chat-input"
+            maxlength="160"
+            placeholder="Send a message…"
+            autocomplete="off"
+          >
+          <button type="submit" class="btn btn-primary btn-sm">Send</button>
+        </form>
+      </div>
     </section>
   </main>
 

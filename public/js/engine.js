@@ -274,6 +274,130 @@ export function startSecondInnings(state) {
   return { ok: true, state };
 }
 
+export function computeWicketBreakdown(inningsScore) {
+  const history = Array.isArray(inningsScore?.history) ? inningsScore.history : [];
+  if (history.length === 0) {
+    return { wickets: [], topWicket: null };
+  }
+
+  const wickets = [];
+  let current = {
+    wicketNumber: 1,
+    runs: 0,
+    balls: 0,
+    highestShot: 0,
+    dismissedOn: null,
+    notOut: true
+  };
+
+  for (let i = 0; i < history.length; i += 1) {
+    const ball = history[i];
+    current.balls += 1;
+    if (ball.isOut) {
+      current.dismissedOn = ball.batterPick;
+      current.notOut = false;
+      wickets.push(current);
+      if (i < history.length - 1) {
+        current = {
+          wicketNumber: current.wicketNumber + 1,
+          runs: 0,
+          balls: 0,
+          highestShot: 0,
+          dismissedOn: null,
+          notOut: true
+        };
+      }
+    } else {
+      current.runs += ball.runsScored;
+      if (ball.runsScored > current.highestShot) {
+        current.highestShot = ball.runsScored;
+      }
+      if (i === history.length - 1) {
+        wickets.push(current);
+      }
+    }
+  }
+
+  let topWicket = null;
+  for (const w of wickets) {
+    if (!topWicket) {
+      topWicket = w;
+      continue;
+    }
+    if (
+      w.runs > topWicket.runs ||
+      (w.runs === topWicket.runs && w.balls < topWicket.balls) ||
+      (w.runs === topWicket.runs && w.balls === topWicket.balls && w.wicketNumber < topWicket.wicketNumber)
+    ) {
+      topWicket = w;
+    }
+  }
+
+  return { wickets, topWicket };
+}
+
+export function buildMatchHistoryEntry(state, matchNumber = 1) {
+  const inn1 = state.scores[1];
+  const inn2 = state.scores[2];
+  const inn1BatterId = inn1.history[0]?.batterId || null;
+  const inn2BatterId = inn2.history[0]?.batterId || (inn1BatterId ? getOtherPlayerId(state, inn1BatterId) : state.battingId);
+
+  const b1 = computeWicketBreakdown(inn1);
+  const b2 = computeWicketBreakdown(inn2);
+
+  const innings = [
+    {
+      innings: 1,
+      batterId: inn1BatterId,
+      batterName: inn1BatterId ? getPlayerName(state, inn1BatterId) : '1st Innings',
+      runs: inn1.runs,
+      wickets: inn1.wickets,
+      balls: inn1.balls,
+      topWicket: b1.topWicket
+    },
+    {
+      innings: 2,
+      batterId: inn2BatterId,
+      batterName: inn2BatterId ? getPlayerName(state, inn2BatterId) : '2nd Innings',
+      runs: inn2.runs,
+      wickets: inn2.wickets,
+      balls: inn2.balls,
+      topWicket: b2.topWicket
+    }
+  ];
+
+  let bestWicket = null;
+  for (const innSummary of innings) {
+    if (!innSummary.topWicket) continue;
+    const candidate = {
+      ...innSummary.topWicket,
+      innings: innSummary.innings,
+      batterId: innSummary.batterId,
+      batterName: innSummary.batterName
+    };
+    if (
+      !bestWicket ||
+      candidate.runs > bestWicket.runs ||
+      (candidate.runs === bestWicket.runs && candidate.balls < bestWicket.balls)
+    ) {
+      bestWicket = candidate;
+    }
+  }
+
+  return {
+    matchNumber,
+    timestamp: Date.now(),
+    wicketsLimit: state.wickets,
+    includeBigRuns: state.includeBigRuns,
+    winnerId: state.result?.winnerId || null,
+    winnerName: state.result?.winnerId ? getPlayerName(state, state.result.winnerId) : null,
+    isTie: Boolean(state.result?.isTie),
+    summary: state.result?.summary || '',
+    innings,
+    bestWicket
+  };
+}
+
 export function sanitizeStateForPlayer(state, playerId) {
   const opponentId = getOtherPlayerId(state, playerId);
   const myPick = state.pendingPicks[playerId] ?? null;
@@ -314,6 +438,10 @@ export function sanitizeStateForPlayer(state, playerId) {
     bowlingId: state.bowlingId,
     target: state.target,
     scores: state.scores,
+    wicketBreakdown: {
+      1: computeWicketBreakdown(state.scores[1]),
+      2: computeWicketBreakdown(state.scores[2])
+    },
     myPick,
     opponentLocked,
     lastBall: state.lastBall,

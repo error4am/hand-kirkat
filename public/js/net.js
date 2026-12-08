@@ -1,5 +1,6 @@
 import {
   CLASSIC_THROWS,
+  buildMatchHistoryEntry,
   clampWickets,
   createMatchState,
   getAllowedThrows,
@@ -72,6 +73,7 @@ function createSocketTransport(handlers) {
     socket.on('room:update', (room) => handlers.onRoomUpdate?.(room));
     socket.on('match:state', (match) => handlers.onMatchState?.(match));
     socket.on('room:emote', (data) => handlers.onEmote?.(data));
+    socket.on('room:chat', (msg) => handlers.onChatMessage?.(msg));
     socket.on('room:opponent-left', (data) => handlers.onOpponentLeft?.(data));
     return socket;
   });
@@ -120,6 +122,9 @@ function createSocketTransport(handlers) {
     sendEmote(emoji) {
       withSocket((s) => s.emit('room:emote', { emoji }));
     },
+    sendChat(text) {
+      withSocket((s) => s.emit('room:chat', { text }));
+    },
     leaveRoom() {
       withSocket((s) => s.emit('room:leave'));
     }
@@ -153,6 +158,8 @@ function createPeerTransport(handlers) {
       hostId: room.hostId,
       settings: room.settings,
       inMatch: Boolean(room.matchState),
+      matchHistory: room.matchHistory || [],
+      chatMessages: room.chatMessages || [],
       players: room.players.map((p) => ({
         id: p.id,
         name: p.name,
@@ -263,6 +270,15 @@ function createPeerTransport(handlers) {
     if (room.matchState.phase === 'finished') {
       clearRoomTimers();
       room.turnDeadline = null;
+      if (!room.matchRecorded) {
+        room.matchRecorded = true;
+        const entry = buildMatchHistoryEntry(room.matchState, room.matchHistory.length + 1);
+        room.matchHistory.push(entry);
+        if (room.matchHistory.length > 25) {
+          room.matchHistory = room.matchHistory.slice(-25);
+        }
+        emitRoomUpdate();
+      }
       emitMatchState();
       return;
     }
@@ -330,6 +346,7 @@ function createPeerTransport(handlers) {
       player.rematch = true;
 
       if (room.players.length === 2 && room.players.every((p) => p.rematch)) {
+        room.matchRecorded = false;
         room.players.forEach((p) => {
           p.rematch = false;
         });
@@ -350,6 +367,26 @@ function createPeerTransport(handlers) {
       const msg = { senderId: playerId, emoji: payload.emoji };
       handlers.onEmote?.(msg);
       sendToGuest('room:emote', msg);
+      return;
+    }
+
+    if (type === 'room:chat') {
+      const sender = room.players.find((p) => p.id === playerId);
+      const cleaned = String(payload.text || '').trim().slice(0, 160);
+      if (!sender || !cleaned) return;
+      const chatMsg = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        senderId: playerId,
+        senderName: sender.name,
+        text: cleaned,
+        timestamp: Date.now()
+      };
+      room.chatMessages.push(chatMsg);
+      if (room.chatMessages.length > 60) {
+        room.chatMessages = room.chatMessages.slice(-60);
+      }
+      handlers.onChatMessage?.(chatMsg);
+      sendToGuest('room:chat', chatMsg);
     }
   }
 
@@ -413,6 +450,10 @@ function createPeerTransport(handlers) {
         handlers.onEmote?.(msg.payload);
         return;
       }
+      if (msg.type === 'room:chat') {
+        handlers.onChatMessage?.(msg.payload);
+        return;
+      }
       if (msg.type === 'room:opponent-left') {
         handlers.onOpponentLeft?.(msg.payload);
       }
@@ -464,6 +505,9 @@ function createPeerTransport(handlers) {
           settings: normalizeSettings(payload),
           players: [{ id, name: sanitizeName(payload.name, 'Player 1'), connected: true, rematch: false }],
           matchState: null,
+          matchHistory: [],
+          chatMessages: [],
+          matchRecorded: false,
           timerHandle: null,
           inningsBreakHandle: null,
           turnDeadline: null
@@ -623,6 +667,7 @@ function createPeerTransport(handlers) {
       }
 
       clearRoomTimers();
+      room.matchRecorded = false;
       room.players.forEach((p) => {
         p.rematch = false;
       });
@@ -673,6 +718,11 @@ function createPeerTransport(handlers) {
     sendEmote(emoji) {
       if (role === 'host') handleHostAction(myId, 'room:emote', { emoji });
       else hostConn?.send({ type: 'room:emote', payload: { emoji } });
+    },
+
+    sendChat(text) {
+      if (role === 'host') handleHostAction(myId, 'room:chat', { text });
+      else hostConn?.send({ type: 'room:chat', payload: { text } });
     },
 
     leaveRoom() {

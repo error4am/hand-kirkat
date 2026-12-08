@@ -8,6 +8,8 @@ const {
   submitTossChoice,
   submitBallPick,
   startSecondInnings,
+  computeWicketBreakdown,
+  buildMatchHistoryEntry,
   sanitizeStateForPlayer
 } = require('../gameEngine');
 
@@ -197,5 +199,69 @@ test('Browser ES module public/js/engine.js matches scoring, OUT, and sanitizati
   esm.submitBallPick(s, 'p2', 10);
   assert.equal(s.scores[1].wickets, 1);
   assert.equal(s.lastBall.isOut, true);
+
+  const esmBreakdown = esm.computeWicketBreakdown(s.scores[1]);
+  assert.equal(esmBreakdown.topWicket.wicketNumber, 1);
+  assert.equal(esmBreakdown.topWicket.runs, 20);
+  assert.equal(typeof esm.buildMatchHistoryEntry, 'function');
+});
+
+test('computeWicketBreakdown and buildMatchHistoryEntry identify highest-scoring wicket', () => {
+  const state = createMatchState({ players: PLAYERS, wickets: 3, includeBigRuns: true, callerId: 'p1' });
+  submitTossCall(state, 'p1', 'tail');
+  submitTossThrow(state, 'p1', 2);
+  submitTossThrow(state, 'p2', 2);
+  submitTossChoice(state, 'p1', 'bat');
+
+  // Wicket 1: 4 runs, out on 2
+  submitBallPick(state, 'p1', 4);
+  submitBallPick(state, 'p2', 1);
+  submitBallPick(state, 'p1', 2);
+  submitBallPick(state, 'p2', 2);
+
+  // Wicket 2: 26 runs (20 + 6), out on 5 -> top wicket!
+  submitBallPick(state, 'p1', 20);
+  submitBallPick(state, 'p2', 3);
+  submitBallPick(state, 'p1', 6);
+  submitBallPick(state, 'p2', 1);
+  submitBallPick(state, 'p1', 5);
+  submitBallPick(state, 'p2', 5);
+
+  // Wicket 3: 10 runs, out on 3
+  submitBallPick(state, 'p1', 10);
+  submitBallPick(state, 'p2', 4);
+  submitBallPick(state, 'p1', 3);
+  submitBallPick(state, 'p2', 3);
+
+  const breakdown1 = computeWicketBreakdown(state.scores[1]);
+  assert.equal(breakdown1.wickets.length, 3);
+  assert.deepEqual(
+    breakdown1.wickets.map((w) => [w.wicketNumber, w.runs, w.balls, w.dismissedOn, w.notOut]),
+    [
+      [1, 4, 2, 2, false],
+      [2, 26, 3, 5, false],
+      [3, 10, 2, 3, false]
+    ]
+  );
+  assert.equal(breakdown1.topWicket.wicketNumber, 2);
+  assert.equal(breakdown1.topWicket.runs, 26);
+
+  // Finish 2nd innings quickly (p2 chases 41 with 20+20+6)
+  startSecondInnings(state);
+  submitBallPick(state, 'p2', 20);
+  submitBallPick(state, 'p1', 1);
+  submitBallPick(state, 'p2', 20);
+  submitBallPick(state, 'p1', 2);
+  submitBallPick(state, 'p2', 6);
+  submitBallPick(state, 'p1', 3);
+  assert.equal(state.phase, 'finished');
+
+  const historyEntry = buildMatchHistoryEntry(state, 1);
+  assert.equal(historyEntry.matchNumber, 1);
+  assert.equal(historyEntry.winnerId, 'p2');
+  assert.equal(historyEntry.innings[0].topWicket.wicketNumber, 2);
+  assert.equal(historyEntry.innings[1].topWicket.notOut, true);
+  assert.equal(historyEntry.bestWicket.batterId, 'p2');
+  assert.equal(historyEntry.bestWicket.runs, 46);
 });
 
